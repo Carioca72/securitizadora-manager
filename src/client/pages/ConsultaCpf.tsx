@@ -56,7 +56,6 @@ export function ConsultaCpf() {
 
   return (
     <div className="flex h-screen overflow-hidden bg-slate-950">
-      {/* Main Content Area */}
       <div className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar">
         <h1 className="text-3xl font-bold text-white mb-8">Consulta CPF</h1>
         
@@ -97,20 +96,20 @@ export function ConsultaCpf() {
           </form>
         </div>
 
-        {result && (
-          <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
-             <CpfDataCard data={result.data} score={result.score} />
-             
-             {/* Report Display if generated */}
-             {reportMutation.data && (
-               <ReportViewer report={reportMutation.data} />
-             )}
-          </div>
-        )}
+        <div className={`transition-opacity duration-500 ${result ? 'opacity-100' : 'opacity-0'}`}>
+          {result && (
+            <div className="space-y-6 animate-in fade-in slide-in-from-bottom-4 duration-500 pb-20">
+               <CpfDataCard data={result.data} score={result.score} />
+               
+               {reportMutation.data && (
+                 <ReportViewer report={reportMutation.data} />
+               )}
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Sidebar */}
-      {result && (
+      <div className={`transition-transform duration-500 ease-in-out ${result ? 'translate-x-0' : 'translate-x-full'}`}>
         <ResultSidebar 
           result={result} 
           type="CPF" 
@@ -119,7 +118,7 @@ export function ConsultaCpf() {
           onGenerateReport={handleGenerateReport}
           isGeneratingReport={reportMutation.isPending}
         />
-      )}
+      </div>
     </div>
   );
 }

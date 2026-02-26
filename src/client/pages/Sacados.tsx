@@ -128,9 +128,7 @@ export function Sacados() {
       <div className="flex-1 overflow-y-auto p-8 space-y-8 custom-scrollbar">
         <h1 className="text-3xl font-bold text-white">Análise de Crédito (Sacado/Avalista)</h1>
 
-        {/* Search Box */}
         <div className="bg-slate-800 p-8 rounded-xl border border-slate-700 shadow-lg max-w-3xl">
-          {/* Tabs */}
           <div className="flex gap-4 mb-6 border-b border-slate-700 pb-4">
             <button 
               className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors ${docType === 'CNPJ' ? 'bg-emerald-500/20 text-emerald-400' : 'text-slate-400 hover:text-white'}`}
@@ -189,195 +187,193 @@ export function Sacados() {
           </form>
         </div>
 
-        {/* Results */}
-        {result && (
-          <div className="space-y-6 pb-20">
-            {/* Header Actions */}
-            <div className="flex justify-between items-center">
-              <div className="flex gap-2">
-                <TabButton active={activeTab === 'resumo'} onClick={() => setActiveTab('resumo')} icon={Activity} label="Resumo" />
-                <TabButton active={activeTab === 'dados'} onClick={() => setActiveTab('dados')} icon={Database} label="Dados Cadastrais" />
-                <TabButton active={activeTab === 'risco'} onClick={() => setActiveTab('risco')} icon={Shield} label="Análise de Risco" />
-                <TabButton active={activeTab === 'relatorio'} onClick={() => setActiveTab('relatorio')} icon={FileText} label="Relatório IA" />
-                <TabButton active={activeTab === 'raw'} onClick={() => setActiveTab('raw')} icon={Code} label="Raw Data (JSON)" />
+        <div className={`transition-opacity duration-500 ${result ? 'opacity-100' : 'opacity-0'}`}>
+          {result && (
+            <div className="space-y-6 pb-20">
+              <div className="flex justify-between items-center">
+                <div className="flex gap-2">
+                  <TabButton active={activeTab === 'resumo'} onClick={() => setActiveTab('resumo')} icon={Activity} label="Resumo" />
+                  <TabButton active={activeTab === 'dados'} onClick={() => setActiveTab('dados')} icon={Database} label="Dados Cadastrais" />
+                  <TabButton active={activeTab === 'risco'} onClick={() => setActiveTab('risco')} icon={Shield} label="Análise de Risco" />
+                  <TabButton active={activeTab === 'relatorio'} onClick={() => setActiveTab('relatorio')} icon={FileText} label="Relatório IA" />
+                  <TabButton active={activeTab === 'raw'} onClick={() => setActiveTab('raw')} icon={Code} label="Raw Data (JSON)" />
+                </div>
+              </div>
+
+              <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg min-h-[500px]">
+                {activeTab === 'resumo' && (
+                  <div className="space-y-8">
+                    <DecisionBanner 
+                      classificacao={result.score.classificacao} 
+                      blocked={result.score.blocked} 
+                      motivo={result.score.motivoBlock} 
+                    />
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
+                      <ScoreGauge score={result.score.score} size="lg" />
+                      <div className="space-y-4">
+                        <h3 className="text-xl font-bold text-white">Destaques da Análise</h3>
+                        <div className="space-y-2">
+                          {result.score.fatoresPositivos.map((f: string, i: number) => (
+                            <div key={i} className="flex items-center gap-2 text-emerald-400 text-sm">
+                              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> {f}
+                            </div>
+                          ))}
+                          {result.score.fatoresNegativos.map((f: string, i: number) => (
+                            <div key={i} className="flex items-center gap-2 text-red-400 text-sm">
+                              <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> {f}
+                            </div>
+                          ))}
+                        </div>
+                        <div className="pt-4 border-t border-slate-700">
+                          <div className="text-slate-400 text-sm">Percentil Estimado: <span className="text-white font-bold">{result.score.percentilEstimado}</span></div>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="bg-slate-900 p-4 rounded-lg border border-slate-700">
+                            <div className="text-slate-500 text-xs uppercase mb-1 flex items-center gap-1">
+                                Renda/Faturamento
+                                <OriginTag type={result.data.origemDados?.renda} />
+                            </div>
+                            <div className="text-xl font-bold text-white">
+                                {(result.data.rendaPresumida || result.data.capitalSocial || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
+                            </div>
+                        </div>
+                         <div className="bg-slate-900 p-4 rounded-lg border border-slate-700">
+                            <div className="text-slate-500 text-xs uppercase mb-1 flex items-center gap-1">
+                                Prob. Default
+                                <OriginTag type="INFERIDO" />
+                            </div>
+                            <div className="text-xl font-bold text-white">
+                                {result.score.pDefault ? `${(result.score.pDefault * 100).toFixed(1)}%` : 'N/A'}
+                            </div>
+                        </div>
+                    </div>
+
+                    {result.score.projecaoDivida && result.score.projecaoDivida.length > 0 && (
+                        <div className="bg-slate-900 p-6 rounded-xl border border-slate-700 shadow-lg mt-6">
+                            <h3 className="text-white font-bold mb-4 flex items-center gap-2">
+                                <TrendingUp size={18} className="text-emerald-400" />
+                                Projeção de Endividamento (15 Anos)
+                            </h3>
+                            <div style={{ width: '100%', height: 256 }}>
+                                <ResponsiveContainer width="100%" height={256}>
+                                <LineChart data={result.score.projecaoDivida}>
+                                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                                    <XAxis dataKey="ano" stroke="#94a3b8" fontSize={12} />
+                                    <YAxis stroke="#94a3b8" fontSize={12} tickFormatter={(val) => `R$${val/1000}k`} />
+                                    <Tooltip 
+                                    contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', color: '#fff' }}
+                                    formatter={(value: number) => [`R$ ${value.toLocaleString('pt-BR')}`, 'Valor']}
+                                    />
+                                    <Line type="monotone" dataKey="valor" stroke="#10b981" strokeWidth={2} dot={{ fill: '#10b981' }} />
+                                </LineChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
+                    )}
+
+                    {result.rating && (
+                      <div className="bg-slate-900 rounded-xl p-5 border border-slate-700 mt-6">
+                        <div className="text-slate-400 text-xs uppercase tracking-wider mb-3">Rating de Crédito</div>
+                        <div className="flex items-center gap-5 flex-wrap">
+                          <div className={`text-4xl font-black px-4 py-2 rounded-lg border ${
+                            ['AAA','AA','A'].includes(result.rating.rating)
+                              ? 'bg-emerald-900/50 text-emerald-300 border-emerald-700'
+                              : ['BBB','BB'].includes(result.rating.rating)
+                              ? 'bg-blue-900/50 text-blue-300 border-blue-700'
+                              : ['B','CCC'].includes(result.rating.rating)
+                              ? 'bg-amber-900/50 text-amber-300 border-amber-700'
+                              : 'bg-red-900/50 text-red-300 border-red-700'
+                          }`}>
+                            {result.rating.rating}
+                          </div>
+                          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 flex-1">
+                            <div>
+                              <div className="text-xs text-slate-500 uppercase">Perspectiva</div>
+                              <div className={`font-bold text-sm mt-1 ${
+                                result.rating.perspectiva === 'POSITIVA' ? 'text-emerald-400' :
+                                result.rating.perspectiva === 'NEGATIVA' ? 'text-red-400' : 'text-slate-300'
+                              }`}>{result.rating.perspectiva}</div>
+                            </div>
+                            <div>
+                              <div className="text-xs text-slate-500 uppercase">PD Estimada</div>
+                              <div className="text-white font-bold mt-1">{result.rating.pdEstimada}%</div>
+                            </div>
+                            {result.rating.taxaSugerida > 0 && (
+                              <div>
+                                <div className="text-xs text-slate-500 uppercase">Taxa Sugerida</div>
+                                <div className="text-emerald-400 font-bold mt-1">{result.rating.taxaSugerida}% a.m.</div>
+                              </div>
+                            )}
+                            {result.rating.prazoMaximoDias > 0 && (
+                              <div>
+                                <div className="text-xs text-slate-500 uppercase">Prazo Máximo</div>
+                                <div className="text-white font-bold mt-1">{result.rating.prazoMaximoDias}d</div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                        <div className="mt-2 text-slate-400 text-xs italic">{result.rating.descricao}</div>
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {activeTab === 'dados' && (
+                  result.type === 'CNPJ' ? (
+                    <CnpjDataCard data={result.data} />
+                  ) : (
+                    <CpfDataCard data={result.data} score={result.score} />
+                  )
+                )}
+
+                {activeTab === 'risco' && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                    <div>
+                      <h3 className="text-white font-bold mb-4">Radar de Risco</h3>
+                      <RiskRadar detalhes={result.score.detalhes} tipo={result.type} />
+                    </div>
+                    <div>
+                      <h3 className="text-white font-bold mb-4">Composição do Score</h3>
+                      <ScoreBreakdown detalhes={result.score.detalhes} />
+                    </div>
+                  </div>
+                )}
+
+                {activeTab === 'relatorio' && (
+                  <ReportViewer report={result.justification} />
+                )}
+
+                {activeTab === 'raw' && (
+                  <div className="space-y-4">
+                    <h3 className="text-white font-bold">Dados Brutos (JSON)</h3>
+                    <p className="text-slate-400 text-sm">Auditoria dos payloads originais recebidos das APIs.</p>
+                    <div className="bg-slate-900 p-4 rounded-lg border border-slate-800 overflow-auto max-h-[600px]">
+                      <pre className="text-xs text-emerald-400 font-mono whitespace-pre-wrap">
+                        {JSON.stringify(result.data.fontesOriginais || result.data, null, 2)}
+                      </pre>
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
-
-            {/* Tab Content */}
-            <div className="bg-slate-800 p-6 rounded-xl border border-slate-700 shadow-lg min-h-[500px]">
-              {activeTab === 'resumo' && (
-                <div className="space-y-8">
-                  <DecisionBanner 
-                    classificacao={result.score.classificacao} 
-                    blocked={result.score.blocked} 
-                    motivo={result.score.motivoBlock} 
-                  />
-                  
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-                    <ScoreGauge score={result.score.score} size="lg" />
-                    <div className="space-y-4">
-                      <h3 className="text-xl font-bold text-white">Destaques da Análise</h3>
-                      <div className="space-y-2">
-                        {result.score.fatoresPositivos.map((f: string, i: number) => (
-                          <div key={i} className="flex items-center gap-2 text-emerald-400 text-sm">
-                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" /> {f}
-                          </div>
-                        ))}
-                        {result.score.fatoresNegativos.map((f: string, i: number) => (
-                          <div key={i} className="flex items-center gap-2 text-red-400 text-sm">
-                            <span className="w-1.5 h-1.5 rounded-full bg-red-500" /> {f}
-                          </div>
-                        ))}
-                      </div>
-                      <div className="pt-4 border-t border-slate-700">
-                        <div className="text-slate-400 text-sm">Percentil Estimado: <span className="text-white font-bold">{result.score.percentilEstimado}</span></div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* V2 Metrics */}
-                  <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                      <div className="bg-slate-900 p-4 rounded-lg border border-slate-700">
-                          <div className="text-slate-500 text-xs uppercase mb-1 flex items-center gap-1">
-                              Renda/Faturamento
-                              <OriginTag type={result.data.origemDados?.renda} />
-                          </div>
-                          <div className="text-xl font-bold text-white">
-                              {(result.data.rendaPresumida || result.data.capitalSocial || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-                          </div>
-                      </div>
-                       <div className="bg-slate-900 p-4 rounded-lg border border-slate-700">
-                          <div className="text-slate-500 text-xs uppercase mb-1 flex items-center gap-1">
-                              Prob. Default
-                              <OriginTag type="INFERIDO" />
-                          </div>
-                          <div className="text-xl font-bold text-white">
-                              {result.score.pDefault ? `${(result.score.pDefault * 100).toFixed(1)}%` : 'N/A'}
-                          </div>
-                      </div>
-                  </div>
-
-                  {result.score.projecaoDivida && result.score.projecaoDivida.length > 0 && (
-                      <div className="bg-slate-900 p-6 rounded-xl border border-slate-700 shadow-lg mt-6">
-                          <h3 className="text-white font-bold mb-4 flex items-center gap-2">
-                              <TrendingUp size={18} className="text-emerald-400" />
-                              Projeção de Endividamento (15 Anos)
-                          </h3>
-                          <div style={{ width: '100%', height: 256 }}>
-                              <ResponsiveContainer width="100%" height={256}>
-                              <LineChart data={result.score.projecaoDivida}>
-                                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
-                                  <XAxis dataKey="ano" stroke="#94a3b8" fontSize={12} />
-                                  <YAxis stroke="#94a3b8" fontSize={12} tickFormatter={(val) => `R$${val/1000}k`} />
-                                  <Tooltip 
-                                  contentStyle={{ backgroundColor: '#1e293b', borderColor: '#334155', color: '#fff' }}
-                                  formatter={(value: number) => [`R$ ${value.toLocaleString('pt-BR')}`, 'Valor']}
-                                  />
-                                  <Line type="monotone" dataKey="valor" stroke="#10b981" strokeWidth={2} dot={{ fill: '#10b981' }} />
-                              </LineChart>
-                              </ResponsiveContainer>
-                          </div>
-                      </div>
-                  )}
-
-                  {result.rating && (
-                    <div className="bg-slate-900 rounded-xl p-5 border border-slate-700 mt-6">
-                      <div className="text-slate-400 text-xs uppercase tracking-wider mb-3">Rating de Crédito</div>
-                      <div className="flex items-center gap-5 flex-wrap">
-                        <div className={`text-4xl font-black px-4 py-2 rounded-lg border ${
-                          ['AAA','AA','A'].includes(result.rating.rating)
-                            ? 'bg-emerald-900/50 text-emerald-300 border-emerald-700'
-                            : ['BBB','BB'].includes(result.rating.rating)
-                            ? 'bg-blue-900/50 text-blue-300 border-blue-700'
-                            : ['B','CCC'].includes(result.rating.rating)
-                            ? 'bg-amber-900/50 text-amber-300 border-amber-700'
-                            : 'bg-red-900/50 text-red-300 border-red-700'
-                        }`}>
-                          {result.rating.rating}
-                        </div>
-                        <div className="grid grid-cols-2 md:grid-cols-4 gap-4 flex-1">
-                          <div>
-                            <div className="text-xs text-slate-500 uppercase">Perspectiva</div>
-                            <div className={`font-bold text-sm mt-1 ${
-                              result.rating.perspectiva === 'POSITIVA' ? 'text-emerald-400' :
-                              result.rating.perspectiva === 'NEGATIVA' ? 'text-red-400' : 'text-slate-300'
-                            }`}>{result.rating.perspectiva}</div>
-                          </div>
-                          <div>
-                            <div className="text-xs text-slate-500 uppercase">PD Estimada</div>
-                            <div className="text-white font-bold mt-1">{result.rating.pdEstimada}%</div>
-                          </div>
-                          {result.rating.taxaSugerida > 0 && (
-                            <div>
-                              <div className="text-xs text-slate-500 uppercase">Taxa Sugerida</div>
-                              <div className="text-emerald-400 font-bold mt-1">{result.rating.taxaSugerida}% a.m.</div>
-                            </div>
-                          )}
-                          {result.rating.prazoMaximoDias > 0 && (
-                            <div>
-                              <div className="text-xs text-slate-500 uppercase">Prazo Máximo</div>
-                              <div className="text-white font-bold mt-1">{result.rating.prazoMaximoDias}d</div>
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                      <div className="mt-2 text-slate-400 text-xs italic">{result.rating.descricao}</div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {activeTab === 'dados' && (
-                result.type === 'CNPJ' ? (
-                  <CnpjDataCard data={result.data} />
-                ) : (
-                  <CpfDataCard data={result.data} score={result.score} />
-                )
-              )}
-
-              {activeTab === 'risco' && (
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  <div>
-                    <h3 className="text-white font-bold mb-4">Radar de Risco</h3>
-                    <RiskRadar detalhes={result.score.detalhes} tipo={result.type} />
-                  </div>
-                  <div>
-                    <h3 className="text-white font-bold mb-4">Composição do Score</h3>
-                    <ScoreBreakdown detalhes={result.score.detalhes} />
-                  </div>
-                </div>
-              )}
-
-              {activeTab === 'relatorio' && (
-                <ReportViewer report={result.justification} />
-              )}
-
-              {activeTab === 'raw' && (
-                <div className="space-y-4">
-                  <h3 className="text-white font-bold">Dados Brutos (JSON)</h3>
-                  <p className="text-slate-400 text-sm">Auditoria dos payloads originais recebidos das APIs.</p>
-                  <div className="bg-slate-900 p-4 rounded-lg border border-slate-800 overflow-auto max-h-[600px]">
-                    <pre className="text-xs text-emerald-400 font-mono whitespace-pre-wrap">
-                      {JSON.stringify(result.data.fontesOriginais || result.data, null, 2)}
-                    </pre>
-                  </div>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {result && (
+      <div className={`transition-transform duration-500 ease-in-out ${result ? 'translate-x-0' : 'translate-x-full'}`}>
         <ResultSidebar 
           result={result} 
-          type={result.type} 
+          type={result?.type || 'CPF'} 
           onExportCSV={handleExportCSV} 
           onExportJSON={handleExportJSON} 
           onGenerateReport={handleGenerateReport}
           isGeneratingReport={cpfReportMutation.isPending}
         />
-      )}
+      </div>
     </div>
   );
 }
