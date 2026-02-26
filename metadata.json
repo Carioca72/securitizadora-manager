@@ -1,0 +1,5 @@
+{
+  "name": "Securitizadora - Motor de Crédito",
+  "description": "Sistema de análise de crédito e risco para securitizadoras com integrações de APIs públicas e scoring automático.",
+  "requestFramePermissions": []
+}
