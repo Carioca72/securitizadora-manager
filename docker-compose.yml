@@ -1,0 +1,14 @@
+services:
+  motor-credito:
+    build: .
+    container_name: securitizadora-app
+    restart: always
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    volumes:
+      # A MÁGICA ACONTECE AQUI:
+      # Isso cria uma pasta 'data' no seu projeto e liga ela com a pasta '/app/data' do container.
+      # Se o container for apagado, seu banco de dados continua salvo na sua máquina!
+      - ./data:/app/data

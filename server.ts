@@ -76,7 +76,8 @@ async function startServer() {
     cors: { origin: "*", methods: ["GET", "POST"] }
   });
 
-  const PORT = 3000;
+  // 👇 AQUI ESTÁ A ALTERAÇÃO 👇
+  const PORT = process.env.PORT || 3000;
 
   app.use(cors());
   app.use(express.json());
@@ -224,7 +225,7 @@ async function startServer() {
   }
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    log('info', `Server running on http://localhost:${PORT}`);
+    log('info', `Server running on http://0.0.0.0:${PORT}`);
   });
 }
 

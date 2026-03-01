@@ -1,3 +1,4 @@
+
 import { GoogleGenAI } from '@google/genai';
 import { EnrichedCnpjData, CpfData } from './dataAggregator';
 import { ScoreResult } from './scoring';
@@ -50,20 +51,18 @@ export async function generateScoreJustification(cnpj: string, score: ScoreResul
     Empresa: ${data.razaoSocial} (CNPJ: ${cnpj})
     Decisão: ${score.classificacao} | Score: ${score.score}/1000
     Rating de Crédito: ${rating ? `${rating.rating} | PD: ${rating.pdEstimada}% | Taxa: ${rating.taxaSugerida}% a.m. | Prazo: ${rating.prazoMaximoDias} dias` : 'Ver score'}
-    Dados: ${JSON.stringify({
-      abertura: data.dataAbertura,
-      capital: sanitizeNumber(data.capitalSocial),
-      porte: data.porte,
-      natureza: data.naturezaJuridica,
-      situacao: data.situacao,
-      municipio: data.municipio,
-      uf: data.uf
-    })}
-    Contexto Macroeconômico:
-    - Selic: ${sanitizeNumber(macro.selic)}%
-    - IPCA: ${sanitizeNumber(macro.ipca)}%
-    - Inadimplência PJ: ${sanitizeNumber(macro.inadimplenciaPj)}%
     
+    Dados Brutos para Análise:
+    - Dados Cadastrais: ${JSON.stringify(data)}
+    - Indicadores Macroeconômicos (BACEN):
+      - Selic: ${sanitizeNumber(macro.selic)}%
+      - CDI: ${sanitizeNumber(macro.cdi)}%
+      - Dólar (USD): R$ ${sanitizeNumber(macro.dolar)}
+      - Inadimplência PJ: ${sanitizeNumber(macro.inadimplenciaPj)}%
+    - Metadados do Modelo Estatístico:
+      - Cluster ID: ${score.clusterId || 'N/A'}
+      - Percentil de Risco na Carteira: ${score.percentil || 'N/A'}
+
     Breakdown do score: ${JSON.stringify(score.detalhes)}
     Fatores positivos: ${score.fatoresPositivos.join(', ')}
     Fatores negativos: ${score.fatoresNegativos.join(', ')}
@@ -112,7 +111,8 @@ export async function generateScoreJustificationCpf(cpf: string, score: ScoreRes
         "pDefault": ${sanitizeNumber(score.pDefault)},
         "perfilFinanceiro": "${score.perfilFinanceiro || 'N/A'}",
         "classeApetiteRisco": "${score.classeApetiteRisco || 'N/A'}",
-        "acaoSugerida": "${score.acaoSugerida || 'N/A'}"
+        "acaoSugerida": "${score.acaoSugerida || 'N/A'}",
+        "clusterId": "${score.clusterId || 'N/A'}" // ADDED
       },
       "dadosCompletos": {
         "valido": ${data.valido},
@@ -134,7 +134,8 @@ export async function generateScoreJustificationCpf(cpf: string, score: ScoreRes
         "selicMeta": ${sanitizeNumber(macro?.selic?.value)},
         "ipcaAcumulado": ${sanitizeNumber(macro?.ipca?.value)},
         "inadimplenciaSistemicaPF": ${sanitizeNumber(macro?.inadimplenciaPf?.value)},
-        "dolarComercial": ${sanitizeNumber(macro?.dolar?.value)},
+        "dolarComercial": ${sanitizeNumber(macro?.dolar?.value)}, // ADDED
+        "cdi": ${sanitizeNumber(macro?.cdi?.value)}, // ADDED
         "fonteIndicadores": "BACEN_SGS"
       }
     }
@@ -153,7 +154,7 @@ export async function generateScoreJustificationCpf(cpf: string, score: ScoreRes
        - **Sumário Executivo:** Resumo conciso, Score, Rating (AAA-C), Decisão Sugerida. Mencione o Perfil Financeiro (${score.perfilFinanceiro}).
        - **Identificação:** Dados básicos e situação cadastral.
        - **Indicadores Econômicos:** Renda Presumida, Capacidade, Comprometimento. Incluir gráfico de projeção de endividamento (use sintaxe \`\`\`chart type: line ...\`\`\`).
-       - **Avaliação de Risco:** Percentil, Rating, Tendência Macro, SCR Agregado. Incluir gráfico de radar (use sintaxe \`\`\`chart type: radar ...\`\`\`).
+       - **Avaliação de Risco:** Percentil, Rating, Tendência Macro, SCR Agregado, Cluster ID. Incluir gráfico de radar (use sintaxe \`\`\`chart type: radar ...\`\`\`).
        - **Histórico e Compliance:** Protestos, CEIS, Pontualidade.
        - **Recomendação Final:** Decisão (${score.acaoSugerida}), Limite Sugerido, Taxa.
        - **Disclaimer:** Texto padrão.
@@ -179,59 +180,24 @@ export async function generateScoreJustificationCpf(cpf: string, score: ScoreRes
 export async function generateDetailedReport(cnpj: string, data: EnrichedCnpjData, score: ScoreResult): Promise<string> {
   const macro = (data as any).macro || {};
 
-  // Payload compacto: apenas campos relevantes para análise narrativa
-  const dadosCompactos = {
-    empresa: {
-      razaoSocial: data.razaoSocial,
-      cnpj,
-      dataAbertura: data.dataAbertura,
-      situacao: data.situacao,
-      porte: data.porte,
-      capitalSocial: sanitizeNumber(data.capitalSocial),
-      naturezaJuridica: data.naturezaJuridica,
-      uf: data.uf,
-      municipio: data.municipio,
-      cnaePrincipal: data.cnae?.[0]?.descricao || 'N/I',
-      totalSocios: data.qsa?.length || 0,
-      regimeSimples: data.simples?.optante,
-      regimeMEI: data.mei?.optante,
-    },
-    riscoJuridico: {
-      totalProcessos: sanitizeNumber(data.judiciario?.totalProcessos),
-      tiposProcesso: data.judiciario?.tipos?.slice(0, 5) || [], // máx 5
-      ceisSancionado: data.transparencia?.ceis?.sancionado,
-      cnepSancionado: data.transparencia?.cnep?.sancionado,
-    },
-    macroeconomia: {
-      selic: sanitizeNumber(macro.selic),
-      ipca: sanitizeNumber(macro.ipca),
-      inadimplenciaPj: sanitizeNumber(macro.inadimplenciaPj),
-      dolar: sanitizeNumber(macro.dolar),
-      selicTendencia: data.bacen?.selicTendencia,
-      inadimplenciaPjTendencia: data.bacen?.inadimplenciaPjTendencia,
-    },
-    score: {
-      total: sanitizeNumber(score.score),
-      classificacao: score.classificacao,
-      limiteSugerido: sanitizeNumber(score.limiteSugerido),
-      fatoresPositivos: score.fatoresPositivos,
-      fatoresNegativos: score.fatoresNegativos,
-      blocoA: score.detalhes.blocoA.pontos,
-      blocoB: score.detalhes.blocoB.pontos,
-      blocoC: score.detalhes.blocoC.pontos,
-      blocoD: score.detalhes.blocoD.pontos,
-      rating: score.rating,
-      pDefault: sanitizeNumber(score.pDefault),
-      projecaoDivida: score.projecaoDivida
-    }
-  };
-
   const prompt = `
     Você é analista sênior de crédito de securitizadora brasileira. Gere relatório completo em Markdown.
     Empresa: ${data.razaoSocial} (CNPJ: ${cnpj})
     
-    DADOS:
-    ${JSON.stringify(dadosCompactos, null, 2)}
+    Dados Brutos para Análise:
+    - Dados Cadastrais: ${JSON.stringify(data)}
+    - Indicadores Macroeconômicos (BACEN):
+      - Selic: ${sanitizeNumber(macro.selic)}%
+      - CDI: ${sanitizeNumber(macro.cdi)}%
+      - Dólar (USD): R$ ${sanitizeNumber(macro.dolar)}
+      - Inadimplência PJ: ${sanitizeNumber(macro.inadimplenciaPj)}%
+    - Metadados do Modelo Estatístico:
+      - Cluster ID: ${score.clusterId || 'N/A'}
+      - Percentil de Risco na Carteira: ${score.percentil || 'N/A'}
+
+    Breakdown do score: ${JSON.stringify(score.detalhes)}
+    Fatores positivos: ${score.fatoresPositivos.join(', ')}
+    Fatores negativos: ${score.fatoresNegativos.join(', ')}
 
     ESTRUTURA OBRIGATÓRIA (10 seções):
     ## 1. SUMÁRIO EXECUTIVO
@@ -239,7 +205,7 @@ export async function generateDetailedReport(cnpj: string, data: EnrichedCnpjDat
     ## 3. ANÁLISE DE CAPACIDADE FINANCEIRA
     ## 4. ANÁLISE JURÍDICA E COMPLIANCE
     ## 5. CONTEXTO MACROECONÔMICO
-       - Analise o impacto da Selic (${sanitizeNumber(macro.selic)}%) e Inadimplência PJ (${sanitizeNumber(macro.inadimplenciaPj)}%) no setor da empresa.
+       - Analise o impacto da Selic (${sanitizeNumber(macro.selic)}%), CDI (${sanitizeNumber(macro.cdi)}%), Dólar (R$ ${sanitizeNumber(macro.dolar)}) e Inadimplência PJ (${sanitizeNumber(macro.inadimplenciaPj)}%) no setor da empresa.
     ## 6. HISTÓRICO DE RELACIONAMENTO
     ## 7. MODELO DE SCORING (tabela com pontuação dos blocos A/B/C/D)
     ## 8. FATORES DE RISCO E MITIGAÇÃO

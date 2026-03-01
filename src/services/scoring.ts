@@ -1,3 +1,4 @@
+
 import { differenceInYears, parseISO } from 'date-fns';
 import { EnrichedCnpjData } from './dataAggregator';
 import { calculateScoreV2, ScoreV2Input } from './scoringML';
@@ -27,6 +28,9 @@ export interface ScoreResult {
   clusterId?: number;
   projecaoDivida?: { ano: number; valor: number; cenario: 'OTIMISTA' | 'REALISTA' | 'PESSIMISTA' }[];
   analiseRisco?: { nivel: string; fatores: string[] };
+  // Campos do F-26 (tendencia e estabilidade)
+  tendenciaRisco?: 'MELHORANDO' | 'ESTAVEL' | 'PIORANDO';
+  indiceEstabilidade?: number; 
 }
 
 export async function calculateScoreV1(data: EnrichedCnpjData): Promise<{ score: number, detalhes: ScoreDetalhes, fatoresPositivos: string[], fatoresNegativos: string[], blocked: boolean, motivoBlock?: string }> {
@@ -240,9 +244,12 @@ export async function calculateScore(data: EnrichedCnpjData): Promise<ScoreResul
         selic: macro.selic.value,
         inadimplencia: macro.inadimplenciaPj.value, // Use PJ inadimplencia
         ipca: macro.ipca.value
-      }
+      },
+      apisConsultadas: data.apisConsultadas, // Passando o status das APIs
+      dadosDisponiveis: data.dadosDisponiveis
     };
-    scoreV2Result = await calculateScoreV2(scoreInput);
+    // Passar o CNPJ para a função V2
+    scoreV2Result = await calculateScoreV2(data.cnpj, scoreInput);
   } catch (e) {
     console.error('Error calculating Score V2:', e);
     // Fallback
@@ -253,7 +260,13 @@ export async function calculateScore(data: EnrichedCnpjData): Promise<ScoreResul
       clusterId: 0,
       projecaoDivida: [],
       percentil: 50,
-      analiseRisco: { nivel: 'DESCONHECIDO', fatores: [] }
+      analiseRisco: { nivel: 'DESCONHECIDO', fatores: [] },
+      // Campos de fallback
+      tendenciaRisco: 'ESTAVEL',
+      indiceEstabilidade: 0.5,
+      nivelConfiancaScore: 0.5,
+      impactoMacroNoScore: 0,
+      sensibilidadeJuros: 0,
     };
   }
 
@@ -287,7 +300,10 @@ export async function calculateScore(data: EnrichedCnpjData): Promise<ScoreResul
     pDefault: scoreV2Result.pDefault,
     clusterId: scoreV2Result.clusterId,
     projecaoDivida: scoreV2Result.projecaoDivida,
-    analiseRisco: scoreV2Result.analiseRisco
+    analiseRisco: scoreV2Result.analiseRisco,
+    // Integrando novos campos
+    tendenciaRisco: scoreV2Result.tendenciaRisco,
+    indiceEstabilidade: scoreV2Result.indiceEstabilidade,
   };
 }
 

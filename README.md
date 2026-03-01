@@ -18,3 +18,4 @@ View your app in AI Studio: https://ai.studio/apps/f232e831-fb9b-4e62-b799-f79ea
 2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
 3. Run the app:
    `npm run dev`
+# securitizadora-manager
